@@ -27,7 +27,6 @@ button.on{background:#fff;color:#000}
 #frame{position:absolute;background:#c9c9c9;overflow:hidden}
 #frame video,#frame canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #frame.gray video,#frame.gray canvas{filter:grayscale(1) contrast(1.05)}
-#frame.mirror video{transform:scaleX(-1)}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .6s}
 #wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4%;padding:5%;color:#fff}
 #qr{background:#fff;padding:2.5%;width:44%;aspect-ratio:1;display:flex;align-items:center;justify-content:center}
@@ -90,6 +89,7 @@ button.on{background:#fff;color:#000}
     <button id="bGray" class="on">黑白</button>
     <button id="bOv" class="on">字樣</button>
     <button id="bMirror">鏡像</button>
+    <button id="bRot">旋轉</button>
     <button id="bUnfreeze">回到即時</button>
     <button id="bClose">收起</button>
     <span>右下角點一下叫出工具列</span>
@@ -164,14 +164,28 @@ function startDisplay(){
   };
   connect();
 
+  // 旋轉：手機直向鎖定但橫拿時，畫面會是直的 → 自動轉 -90°
+  let rot=0,manualRot=false;
+  function layoutVid(){
+    const fw=F.clientWidth,fh=F.clientHeight,m=F.classList.contains('mirror')?' scaleX(-1)':'';
+    if(rot%180){rv.style.width=fh+'px';rv.style.height=fw+'px';rv.style.left=(fw-fh)/2+'px';rv.style.top=(fh-fw)/2+'px'}
+    else{rv.style.width=rv.style.height='100%';rv.style.left=rv.style.top='0'}
+    rv.style.transform='rotate('+rot+'deg)'+m;
+  }
+  const autoRot=()=>{if(!manualRot&&rv.videoWidth){rot=rv.videoHeight>rv.videoWidth?-90:0}layoutVid()};
+  rv.addEventListener('loadedmetadata',autoRot);rv.addEventListener('resize',autoRot);
+  addEventListener('resize',layoutVid);
+  $('bRot').onclick=()=>{manualRot=true;rot=(rot+90)%360;if(rot>180)rot-=360;layoutVid();showBar()};
   // 定格＋閃光
   const fz=$('freeze');let fzT;
   function doFreeze(){
     if(!rv.videoWidth)return;
-    fz.width=rv.videoWidth;fz.height=rv.videoHeight;
+    const vw=rv.videoWidth,vh=rv.videoHeight,sw=rot%180!==0;
+    fz.width=sw?vh:vw;fz.height=sw?vw:vh;
     const c=fz.getContext('2d');
-    if(F.classList.contains('mirror')){c.translate(fz.width,0);c.scale(-1,1)}
-    c.drawImage(rv,0,0);c.setTransform(1,0,0,1,0,0);
+    c.translate(fz.width/2,fz.height/2);c.rotate(rot*Math.PI/180);
+    if(F.classList.contains('mirror'))c.scale(-1,1);
+    c.drawImage(rv,-vw/2,-vh/2);c.setTransform(1,0,0,1,0,0);
     fz.classList.remove('hide');
     const fl=$('flash');fl.style.transition='none';fl.style.opacity=1;
     requestAnimationFrame(()=>{fl.style.transition='opacity .8s';fl.style.opacity=0});
@@ -190,7 +204,7 @@ function startDisplay(){
     if(e.key===' ')doFreeze();
   });
   const tog=(btn,cls)=>{$(btn).onclick=()=>{const on=F.classList.toggle(cls);$(btn).classList.toggle('on',on);showBar()}};
-  tog('bGray','gray');tog('bMirror','mirror');
+  tog('bGray','gray');tog('bMirror','mirror');$('bMirror').addEventListener('click',()=>layoutVid());
   $('bOv').onclick=()=>{const h=$('ov').classList.toggle('hide');$('bOv').classList.toggle('on',!h);showBar()};
   function goFull(){
     const d=document.documentElement;
@@ -200,7 +214,7 @@ function startDisplay(){
     else st('請用 Safari 分享 →「加入主畫面」再從主畫面開啟，就會是全螢幕');
   }
   $('bFull').onclick=()=>{goFull();showBar()};
-  $('bReset').onclick=()=>{R={...DEF};ls.set('gc-frame2',R);apply()};
+  $('bReset').onclick=()=>{R={...DEF};ls.set('gc-frame2',R);apply();layoutVid()};
 
   // 調整灰框：拖移框身 = 移動；拖黃點 = 縮放
   let editing=false;const hds=[];
@@ -222,7 +236,7 @@ function startDisplay(){
       if(drag.k.includes('w')){n.l=o.l+dx;n.w=o.w-dx}else n.w=o.w+dx;
       if(drag.k.includes('n')){n.t=o.t+dy;n.h=o.h-dy}else n.h=o.h+dy;
     }
-    if(n.w<5||n.h<5)return;R=n;apply();
+    if(n.w<5||n.h<5)return;R=n;apply();layoutVid();
   });
   addEventListener('pointerup',()=>{if(drag){drag=null;ls.set('gc-frame2',R)}});
   apply();
@@ -271,7 +285,7 @@ async function startCam(code){
     call.on('stream',()=>{});
     call.peerConnection&&call.peerConnection.addEventListener('connectionstatechange',()=>{
       const s=call.peerConnection.connectionState;
-      if(s==='connected')msg('已連線 ✓ 橫拿手機拍，畫面會投到灰框裡');
+      if(s==='connected')msg('已連線 ✓ 建議關掉直向鎖定再橫拿');
       if(s==='failed'||s==='disconnected'){msg('連線中斷，重試中…');setTimeout(dial,2000)}
     });
     dc=peer.connect(PFX+code);
