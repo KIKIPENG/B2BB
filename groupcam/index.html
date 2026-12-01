@@ -23,22 +23,21 @@ button.on{background:#fff;color:#000}
 
 /* ---------- 投影端 ---------- */
 #display{position:fixed;inset:0;background:#000}
+#stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,calc(100vh*1424/1070));aspect-ratio:1424/1070;background:#000}
 #frame{position:absolute;background:#c9c9c9;overflow:hidden}
 #frame video,#frame canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #frame.gray video,#frame.gray canvas{filter:grayscale(1) contrast(1.05)}
 #frame.mirror video{transform:scaleX(-1)}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .6s}
 #wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4%;padding:5%;color:#fff}
-#qr{background:#fff;padding:3%;width:34%;aspect-ratio:1;display:flex;align-items:center;justify-content:center}
+#qr{background:#fff;padding:2.5%;width:44%;aspect-ratio:1;display:flex;align-items:center;justify-content:center}
 #qr img,#qr canvas{width:100%!important;height:auto!important}
 #waitTxt{font-size:clamp(12px,2.2vw,28px);line-height:1.4;text-align:left}
 #waitTxt b{font-size:2.2em;display:block;letter-spacing:.08em}
 #waitTxt small{display:block;font-size:.55em;opacity:.8;word-break:break-all;margin-top:.4em}
 
-/* 字樣 overlay（仿主視覺：直排＋斜線） */
 #wait:not(.hide)~#ov{opacity:0}
-#ov{position:absolute;inset:0;pointer-events:none;color:#fff;text-shadow:0 0 6px rgba(0,0,0,.35)}
-#ov svg{position:absolute;inset:0;width:100%;height:100%}
+#ov{position:absolute;left:4.414%;top:5.308%;width:93.303%;height:91.932%;pointer-events:none}
 
 /* 工具列 */
 #bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:8px;justify-content:center;background:rgba(20,20,20,.92);padding:10px;border-radius:14px;max-width:96vw;z-index:5}
@@ -73,35 +72,16 @@ button.on{background:#fff;color:#000}
 <!-- 投影端 -->
 <section id="display" class="hide">
   <div id="status"></div>
-  <div id="frame" class="gray">
+  <div id="stage"><div id="frame" class="gray">
     <video id="rv" playsinline autoplay muted></video>
     <canvas id="freeze" class="hide"></canvas>
     <div id="wait">
       <div id="qr"></div>
       <div id="waitTxt">手機掃描或輸入代碼<b id="code">----</b><small id="url"></small></div>
     </div>
-    <div id="ov">
-      <svg viewBox="0 0 1000 720" preserveAspectRatio="xMaxYMin meet">
-        <g fill="#fff" font-family="Noto Sans TC" font-weight="700" font-size="64" text-anchor="middle">
-          <text x="930" y="95">第</text><text x="930" y="170">二</text><text x="930" y="245">次</text>
-          <text x="840" y="95">外</text><text x="840" y="170">部</text><text x="840" y="235">、</text>
-          <text x="750" y="95">評</text><text x="750" y="170">圖</text><text x="750" y="235">、</text>
-          <g font-size="34" font-weight="500"><text x="670" y="70">︵</text><text x="670" y="112">期</text><text x="670" y="152">末</text><text x="670" y="198">評</text><text x="670" y="240">圖</text><text x="670" y="276">︶</text></g>
-        </g>
-        <g stroke="#fff" stroke-width="4" stroke-linecap="round">
-          <line x1="985" y1="30" x2="965" y2="290"/><line x1="895" y1="30" x2="875" y2="290"/><line x1="805" y1="30" x2="785" y2="290"/><line x1="712" y1="40" x2="700" y2="230"/>
-        </g>
-      </svg>
-      <svg viewBox="0 0 1000 720" preserveAspectRatio="xMinYMax meet">
-        <g fill="#fff" font-family="Noto Serif TC,serif" font-weight="500">
-          <text x="36" y="660" font-size="58">2026.12.01</text>
-          <line x1="36" y1="676" x2="356" y2="676" stroke="#fff" stroke-width="3"/>
-          <text x="36" y="704" font-size="22">台灣設計口東口 ・ 大合照</text>
-        </g>
-      </svg>
-    </div>
+    <img id="ov" src="art.png" alt="">
     <div id="flash"></div>
-  </div>
+  </div></div>
   <div id="hot"></div>
   <div id="bar" class="hide">
     <button id="bFull">全螢幕</button>
@@ -135,7 +115,8 @@ button.on{background:#fff;color:#000}
 const $=id=>document.getElementById(id);
 const PFX='kiki-groupcam-';
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const base=location.href.split('#')[0];
+const SITE='https://kikipeng.github.io/B2BB/groupcam/';
+const base=/^https?:/.test(location.protocol)?location.href.split('#')[0]:SITE;
 
 function route(){
   const h=location.hash.slice(1);
@@ -154,8 +135,8 @@ function startDisplay(){
   $('home').classList.add('hide');$('display').classList.remove('hide');
   const F=$('frame'),rv=$('rv');
   // 預設灰框：依主視覺截圖比例（左 26.4% 上 29.2% 寬 46.3% 高 43.6%）
-  const DEF={l:26.4,t:29.2,w:46.3,h:43.6};
-  let R=ls.get('gc-frame',DEF);
+  const DEF={l:26.404,t:29.439,w:46.138,h:44.019};
+  let R=ls.get('gc-frame2',DEF);
   const apply=()=>{F.style.left=R.l+'%';F.style.top=R.t+'%';F.style.width=R.w+'%';F.style.height=R.h+'%';placeHandles()};
   // 代碼
   let code=ls.get('gc-code',null);
@@ -219,16 +200,16 @@ function startDisplay(){
     else st('請用 Safari 分享 →「加入主畫面」再從主畫面開啟，就會是全螢幕');
   }
   $('bFull').onclick=()=>{goFull();showBar()};
-  $('bReset').onclick=()=>{R={...DEF};ls.set('gc-frame',R);apply()};
+  $('bReset').onclick=()=>{R={...DEF};ls.set('gc-frame2',R);apply()};
 
   // 調整灰框：拖移框身 = 移動；拖黃點 = 縮放
   let editing=false;const hds=[];
-  ['nw','ne','sw','se'].forEach(k=>{const h=document.createElement('div');h.className='hd hide';h.dataset.k=k;$('display').appendChild(h);hds.push(h)});
+  ['nw','ne','sw','se'].forEach(k=>{const h=document.createElement('div');h.className='hd hide';h.dataset.k=k;$('stage').appendChild(h);hds.push(h)});
   function placeHandles(){hds.forEach(h=>{const k=h.dataset.k;h.style.left=(k[1]==='w'?R.l:R.l+R.w)+'%';h.style.top=(k[0]==='n'?R.t:R.t+R.h)+'%'})}
   function setEdit(v){editing=v;F.classList.toggle('edit',v);$('bEdit').classList.toggle('on',v);hds.forEach(h=>h.classList.toggle('hide',!v));if(v)clearTimeout(barT)}
   $('bEdit').onclick=()=>setEdit(!editing);
   let drag=null;
-  const pct=(e)=>({x:e.clientX/innerWidth*100,y:e.clientY/innerHeight*100});
+  const pct=(e)=>{const b=$('stage').getBoundingClientRect();return{x:(e.clientX-b.left)/b.width*100,y:(e.clientY-b.top)/b.height*100}};
   $('display').addEventListener('pointerdown',e=>{
     if(!editing)return;
     const k=e.target.dataset&&e.target.dataset.k;
@@ -243,7 +224,7 @@ function startDisplay(){
     }
     if(n.w<5||n.h<5)return;R=n;apply();
   });
-  addEventListener('pointerup',()=>{if(drag){drag=null;ls.set('gc-frame',R)}});
+  addEventListener('pointerup',()=>{if(drag){drag=null;ls.set('gc-frame2',R)}});
   apply();
 }
 
