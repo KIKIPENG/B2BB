@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>大合照</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700&family=Noto+Serif+TC:wght@500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#000;color:#fff;font-family:"Noto Sans TC",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none}
+button,select{font:inherit;font-size:16px;color:#fff;background:#222;border:1px solid #555;border-radius:10px;padding:10px 14px;min-height:44px}
+button.on{background:#fff;color:#000}
+.hide{display:none!important}
+
+/* ---------- 首頁 ---------- */
+#home{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
+#home h1{font-size:28px}#home p{color:#aaa;font-size:15px;max-width:30em}
+#home button{font-size:20px;padding:18px 28px;width:min(320px,90vw)}
+
+/* ---------- 投影端 ---------- */
+#display{position:fixed;inset:0;background:#000}
+#frame{position:absolute;background:#c9c9c9;overflow:hidden}
+#frame video,#frame canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#frame.gray video,#frame.gray canvas{filter:grayscale(1) contrast(1.05)}
+#frame.mirror video{transform:scaleX(-1)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .6s}
+#wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4%;padding:5%;color:#fff}
+#qr{background:#fff;padding:3%;width:34%;aspect-ratio:1;display:flex;align-items:center;justify-content:center}
+#qr img,#qr canvas{width:100%!important;height:auto!important}
+#waitTxt{font-size:clamp(12px,2.2vw,28px);line-height:1.4;text-align:left}
+#waitTxt b{font-size:2.2em;display:block;letter-spacing:.08em}
+#waitTxt small{display:block;font-size:.55em;opacity:.8;word-break:break-all;margin-top:.4em}
+
+/* 字樣 overlay（仿主視覺：直排＋斜線） */
+#ov{position:absolute;inset:0;pointer-events:none;color:#fff;text-shadow:0 0 6px rgba(0,0,0,.35)}
+#ov svg{position:absolute;inset:0;width:100%;height:100%}
+
+/* 工具列 */
+#bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:8px;justify-content:center;background:rgba(20,20,20,.92);padding:10px;border-radius:14px;max-width:96vw;z-index:5}
+#bar span{align-self:center;font-size:13px;color:#999;padding:0 6px}
+#hot{position:absolute;right:0;bottom:0;width:70px;height:70px;z-index:4}
+#frame.edit{outline:2px dashed #ff0;outline-offset:2px;cursor:move}
+.hd{position:absolute;width:36px;height:36px;background:#ff0;border-radius:50%;z-index:6;transform:translate(-50%,-50%)}
+#status{position:absolute;top:10px;left:12px;font-size:13px;color:#666;z-index:4}
+
+/* ---------- 拍攝端 ---------- */
+#cam{position:fixed;inset:0;background:#000;display:flex;flex-direction:column}
+#cam video{flex:1;min-height:0;width:100%;object-fit:contain;background:#111}
+#camUI{padding:12px max(12px,env(safe-area-inset-left)) calc(12px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+#camUI select{max-width:60vw}
+#shutter{width:64px;height:64px;border-radius:50%;background:#fff;border:4px solid #888;padding:0}
+#camMsg{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;font-size:14px;background:rgba(0,0,0,.6);padding:8px 10px;border-radius:8px}
+#shot{position:fixed;inset:0;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;z-index:9}
+#shot img{max-width:100%;max-height:75vh}
+#shot p{font-size:14px;color:#ccc}
+</style>
+</head>
+<body>
+
+<!-- 首頁 -->
+<section id="home">
+  <h1>大合照即時投影</h1>
+  <p>iPad（接投影機）按「投影端」，手機按「拍攝端」。手機要用 https 開這個網址才能用相機。</p>
+  <button id="goDisplay">投影端（iPad）</button>
+  <button id="goCam">拍攝端（手機）</button>
+</section>
+
+<!-- 投影端 -->
+<section id="display" class="hide">
+  <div id="status"></div>
+  <div id="frame" class="gray">
+    <video id="rv" playsinline autoplay muted></video>
+    <canvas id="freeze" class="hide"></canvas>
+    <div id="wait">
+      <div id="qr"></div>
+      <div id="waitTxt">手機掃描或輸入代碼<b id="code">----</b><small id="url"></small></div>
+    </div>
+    <div id="ov">
+      <svg viewBox="0 0 1000 720" preserveAspectRatio="xMaxYMin meet">
+        <g fill="#fff" font-family="Noto Sans TC" font-weight="700" font-size="64" text-anchor="middle">
+          <text x="930" y="95">第</text><text x="930" y="170">二</text><text x="930" y="245">次</text>
+          <text x="840" y="95">外</text><text x="840" y="170">部</text><text x="840" y="235">、</text>
+          <text x="750" y="95">評</text><text x="750" y="170">圖</text><text x="750" y="235">、</text>
+          <g font-size="34" font-weight="500"><text x="670" y="70">︵</text><text x="670" y="112">期</text><text x="670" y="152">末</text><text x="670" y="198">評</text><text x="670" y="240">圖</text><text x="670" y="276">︶</text></g>
+        </g>
+        <g stroke="#fff" stroke-width="4" stroke-linecap="round">
+          <line x1="985" y1="30" x2="965" y2="290"/><line x1="895" y1="30" x2="875" y2="290"/><line x1="805" y1="30" x2="785" y2="290"/><line x1="712" y1="40" x2="700" y2="230"/>
+        </g>
+      </svg>
+      <svg viewBox="0 0 1000 720" preserveAspectRatio="xMinYMax meet">
+        <g fill="#fff" font-family="Noto Serif TC,serif" font-weight="500">
+          <text x="36" y="660" font-size="58">2026.12.01</text>
+          <line x1="36" y1="676" x2="356" y2="676" stroke="#fff" stroke-width="3"/>
+          <text x="36" y="704" font-size="22">台灣設計口東口 ・ 大合照</text>
+        </g>
+      </svg>
+    </div>
+    <div id="flash"></div>
+  </div>
+  <div id="hot"></div>
+  <div id="bar" class="hide">
+    <button id="bFull">全螢幕</button>
+    <button id="bEdit">調整灰框</button>
+    <button id="bReset">框位置重設</button>
+    <button id="bGray" class="on">黑白</button>
+    <button id="bOv" class="on">字樣</button>
+    <button id="bMirror">鏡像</button>
+    <button id="bUnfreeze">回到即時</button>
+    <button id="bClose">收起</button>
+    <span>右下角點一下叫出工具列</span>
+  </div>
+</section>
+
+<!-- 拍攝端 -->
+<section id="cam" class="hide">
+  <video id="lv" playsinline autoplay muted></video>
+  <div id="camMsg">準備相機…</div>
+  <div id="camUI">
+    <select id="camSel"></select>
+    <button id="shutter" aria-label="拍照"></button>
+    <button id="bQual">1080p</button>
+  </div>
+</section>
+<div id="shot" class="hide"><img id="shotImg" alt=""><p>長按圖片儲存到相簿</p><button id="shotClose">關閉</button></div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const PFX='kiki-groupcam-';
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const base=location.href.split('#')[0];
+
+function route(){
+  const h=location.hash.slice(1);
+  if(h==='display')startDisplay();
+  else if(h.startsWith('cam'))startCam(h.split('-')[1]);
+}
+$('goDisplay').onclick=()=>{location.hash='display';};
+$('goCam').onclick=()=>{
+  let c=(window.prompt?prompt('輸入投影端顯示的 4 位數代碼'):'')||'';
+  c=c.replace(/\D/g,'');if(c.length===4)location.hash='cam-'+c;
+};
+window.addEventListener('hashchange',()=>location.reload());
+
+/* ================= 投影端 ================= */
+function startDisplay(){
+  $('home').classList.add('hide');$('display').classList.remove('hide');
+  const F=$('frame'),rv=$('rv');
+  // 預設灰框：依主視覺截圖比例（左 26.4% 上 29.2% 寬 46.3% 高 43.6%）
+  const DEF={l:26.4,t:29.2,w:46.3,h:43.6};
+  let R=ls.get('gc-frame',DEF);
+  const apply=()=>{F.style.left=R.l+'%';F.style.top=R.t+'%';F.style.width=R.w+'%';F.style.height=R.h+'%';placeHandles()};
+  // 代碼
+  let code=ls.get('gc-code',null);
+  if(!code){code=String(Math.floor(1000+Math.random()*9000));ls.set('gc-code',code)}
+  $('code').textContent=code;
+  const camUrl=base+'#cam-'+code;$('url').textContent=camUrl;
+  try{new QRCode($('qr'),{text:camUrl,width:256,height:256,correctLevel:QRCode.CorrectLevel.M})}catch(e){$('qr').classList.add('hide')}
+
+  const st=t=>$('status').textContent=t;
+  let peer;
+  const connect=()=>{
+    peer=new Peer(PFX+code);
+    peer.on('open',()=>st('等待手機連線… 代碼 '+code));
+    peer.on('call',call=>{
+      call.answer();
+      call.on('stream',s=>{rv.srcObject=s;rv.play().catch(()=>{});$('wait').classList.add('hide');st('已連線')});
+      call.on('close',()=>{st('手機斷線，等待重新連線');});
+    });
+    peer.on('connection',dc=>dc.on('data',d=>{if(d&&d.t==='shutter')doFreeze()}));
+    peer.on('disconnected',()=>{st('重新連線伺服器…');setTimeout(()=>{try{peer.reconnect()}catch(e){}},1500)});
+    peer.on('error',e=>{
+      st('錯誤：'+e.type);
+      if(e.type==='unavailable-id'){setTimeout(()=>{peer.destroy();connect()},3000)}
+    });
+  };
+  connect();
+
+  // 定格＋閃光
+  const fz=$('freeze');let fzT;
+  function doFreeze(){
+    if(!rv.videoWidth)return;
+    fz.width=rv.videoWidth;fz.height=rv.videoHeight;
+    const c=fz.getContext('2d');
+    if(F.classList.contains('mirror')){c.translate(fz.width,0);c.scale(-1,1)}
+    c.drawImage(rv,0,0);c.setTransform(1,0,0,1,0,0);
+    fz.classList.remove('hide');
+    const fl=$('flash');fl.style.transition='none';fl.style.opacity=1;
+    requestAnimationFrame(()=>{fl.style.transition='opacity .8s';fl.style.opacity=0});
+    clearTimeout(fzT);fzT=setTimeout(()=>fz.classList.add('hide'),5000);
+  }
+  $('bUnfreeze').onclick=()=>{clearTimeout(fzT);fz.classList.add('hide')};
+
+  // 工具列
+  const bar=$('bar');let barT;
+  const showBar=()=>{bar.classList.remove('hide');clearTimeout(barT);if(!editing)barT=setTimeout(()=>bar.classList.add('hide'),6000)};
+  $('hot').onclick=showBar;
+  $('bClose').onclick=()=>{bar.classList.add('hide');setEdit(false)};
+  document.addEventListener('keydown',e=>{
+    if(e.key==='f')goFull();
+    if(e.key==='Escape'||e.key==='t')showBar();
+    if(e.key===' ')doFreeze();
+  });
+  const tog=(btn,cls)=>{$(btn).onclick=()=>{const on=F.classList.toggle(cls);$(btn).classList.toggle('on',on);showBar()}};
+  tog('bGray','gray');tog('bMirror','mirror');
+  $('bOv').onclick=()=>{const h=$('ov').classList.toggle('hide');$('bOv').classList.toggle('on',!h);showBar()};
+  function goFull(){
+    const d=document.documentElement;
+    const f=d.requestFullscreen||d.webkitRequestFullscreen;
+    if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen).call(document)}
+    else if(f){try{const p=f.call(d);if(p&&p.catch)p.catch(()=>st('這台裝置不支援全螢幕，請用「加入主畫面」開啟'))}catch(e){}}
+    else st('請用 Safari 分享 →「加入主畫面」再從主畫面開啟，就會是全螢幕');
+  }
+  $('bFull').onclick=()=>{goFull();showBar()};
+  $('bReset').onclick=()=>{R={...DEF};ls.set('gc-frame',R);apply()};
+
+  // 調整灰框：拖移框身 = 移動；拖黃點 = 縮放
+  let editing=false;const hds=[];
+  ['nw','ne','sw','se'].forEach(k=>{const h=document.createElement('div');h.className='hd hide';h.dataset.k=k;$('display').appendChild(h);hds.push(h)});
+  function placeHandles(){hds.forEach(h=>{const k=h.dataset.k;h.style.left=(k[1]==='w'?R.l:R.l+R.w)+'%';h.style.top=(k[0]==='n'?R.t:R.t+R.h)+'%'})}
+  function setEdit(v){editing=v;F.classList.toggle('edit',v);$('bEdit').classList.toggle('on',v);hds.forEach(h=>h.classList.toggle('hide',!v));if(v)clearTimeout(barT)}
+  $('bEdit').onclick=()=>setEdit(!editing);
+  let drag=null;
+  const pct=(e)=>({x:e.clientX/innerWidth*100,y:e.clientY/innerHeight*100});
+  $('display').addEventListener('pointerdown',e=>{
+    if(!editing)return;
+    const k=e.target.dataset&&e.target.dataset.k;
+    if(k||e.target.closest('#frame')){drag={k:k||'move',p:pct(e),r:{...R}};e.preventDefault()}
+  });
+  addEventListener('pointermove',e=>{
+    if(!drag)return;const p=pct(e),dx=p.x-drag.p.x,dy=p.y-drag.p.y,o=drag.r;let n={...o};
+    if(drag.k==='move'){n.l=o.l+dx;n.t=o.t+dy}
+    else{
+      if(drag.k.includes('w')){n.l=o.l+dx;n.w=o.w-dx}else n.w=o.w+dx;
+      if(drag.k.includes('n')){n.t=o.t+dy;n.h=o.h-dy}else n.h=o.h+dy;
+    }
+    if(n.w<5||n.h<5)return;R=n;apply();
+  });
+  addEventListener('pointerup',()=>{if(drag){drag=null;ls.set('gc-frame',R)}});
+  apply();
+}
+
+/* ================= 拍攝端 ================= */
+async function startCam(code){
+  $('home').classList.add('hide');$('cam').classList.remove('hide');
+  const msg=t=>$('camMsg').textContent=t;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg('無法使用相機：請確認網址是 https 開頭，並用 Safari / Chrome 開啟');return}
+  const lv=$('lv'),sel=$('camSel');
+  let stream=null,hi=true,peer=null,call=null,dc=null;
+  const res=()=>hi?{width:{ideal:1920},height:{ideal:1080}}:{width:{ideal:1280},height:{ideal:720}};
+
+  async function open(deviceId){
+    if(stream)stream.getTracks().forEach(t=>t.stop());
+    const v=deviceId?{deviceId:{exact:deviceId},...res()}:{facingMode:{ideal:'environment'},...res()};
+    stream=await navigator.mediaDevices.getUserMedia({video:v,audio:false});
+    lv.srcObject=stream;lv.play().catch(()=>{});
+    if(call&&call.peerConnection){
+      const snd=call.peerConnection.getSenders().find(s=>s.track&&s.track.kind==='video');
+      if(snd)await snd.replaceTrack(stream.getVideoTracks()[0]);
+    }
+  }
+  async function listCams(){
+    const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+    const cur=stream&&stream.getVideoTracks()[0].getSettings().deviceId;
+    sel.innerHTML='';
+    ds.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||('鏡頭 '+(i+1));if(d.deviceId===cur)o.selected=true;sel.appendChild(o)});
+    return ds;
+  }
+  try{
+    await open();
+    const ds=await listCams();
+    // 自動挑超廣角（iPhone 會叫 Ultra Wide / 超廣角）
+    const uw=ds.find(d=>/ultra ?wide|超廣角|0\.5/i.test(d.label));
+    if(uw){await open(uw.deviceId);await listCams()}
+  }catch(e){msg('相機開啟失敗：'+e.name+'（請允許相機權限）');return}
+  sel.onchange=()=>open(sel.value).catch(e=>msg('切換失敗：'+e.name));
+  $('bQual').onclick=()=>{hi=!hi;$('bQual').textContent=hi?'1080p':'720p';open(sel.value)};
+
+  function dial(){
+    msg('連線到投影端 '+code+' …');
+    call=peer.call(PFX+code,stream);
+    if(!call){setTimeout(dial,2000);return}
+    call.on('stream',()=>{});
+    call.peerConnection&&call.peerConnection.addEventListener('connectionstatechange',()=>{
+      const s=call.peerConnection.connectionState;
+      if(s==='connected')msg('已連線 ✓ 橫拿手機拍，畫面會投到灰框裡');
+      if(s==='failed'||s==='disconnected'){msg('連線中斷，重試中…');setTimeout(dial,2000)}
+    });
+    dc=peer.connect(PFX+code);
+  }
+  peer=new Peer();
+  peer.on('open',dial);
+  peer.on('error',e=>{msg('錯誤：'+e.type+'，3 秒後重試');if(e.type==='peer-unavailable'||e.type==='network')setTimeout(dial,3000)});
+
+  // 快門：iPad 定格閃光＋手機存一張
+  $('shutter').onclick=()=>{
+    try{dc&&dc.open&&dc.send({t:'shutter'})}catch(e){}
+    const c=document.createElement('canvas');c.width=lv.videoWidth;c.height=lv.videoHeight;
+    c.getContext('2d').drawImage(lv,0,0);
+    $('shotImg').src=c.toDataURL('image/jpeg',.92);$('shot').classList.remove('hide');
+  };
+  $('shotClose').onclick=()=>$('shot').classList.add('hide');
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream&&stream.getVideoTracks()[0].readyState==='ended')open(sel.value)});
+}
+
+route();
+}
+</script>
+</body>
+</html>
